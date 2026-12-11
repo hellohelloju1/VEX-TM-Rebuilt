@@ -130,7 +130,7 @@ async function action(a){const [name,arg]=a.split(':');switch(name){
   const buttons=[...modal.querySelectorAll('[data-action^="official-select:"]')];buttons.forEach(b=>b.disabled=true);
   const error=$('#remote-error');try{await api('official_display_select',{id:pendingOfficial.id,key:a.slice(a.indexOf(':')+1),fullscreen:$('#official-fullscreen')?.checked===true});closeModal();toast('Official TM display connected');}catch(e){error.hidden=false;error.textContent=String(e);buttons.forEach(b=>b.disabled=false);}break;
  }
- case 'remote-open':{const error=$('#remote-error');try{await api('remote_connect',{address:$('#remote-address').value,displays:arg==='displays'});closeModal();}catch(e){error.hidden=false;error.textContent=String(e);}break;}
+ case 'remote-open':{const error=$('#remote-error');try{await api('remote_connect',{address:$('#remote-address').value,displays:arg==='displays',control:arg==='controller'});closeModal();}catch(e){error.hidden=false;error.textContent=String(e);}break;}
  case 'new':if(!welcome&&state.dirty){confirmAction('Create a new tournament?','Unsaved changes in the current tournament will be discarded.','new-confirm');}else await beginNewTournament();break;
  case 'new-confirm':closeModal();await beginNewTournament();break;
  case 'open':if(state.dirty&&!welcome){confirmAction('Open another tournament?','Unsaved changes in the current tournament will be discarded.','open-confirm');break;}case 'open-confirm':closeModal();{const s=await api('open');if(s.path){accept(s);welcome=false;wizard=null;tab='Matches';selected=null;matchDraft=null;if(!event.config.configured)startWizard();else render();}}break;

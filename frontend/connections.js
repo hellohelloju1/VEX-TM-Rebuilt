@@ -11,5 +11,5 @@ export function connectionDialog(type='rust'){
  <div class="field"><label for="remote-address">Server address</label><input id="remote-address" placeholder="192.168.1.20:8790" autocomplete="url" autofocus></div>
  <p class="muted">Start the Rust TM event server on the host computer. Enter its tournament password in the connection window.</p>
  <p id="remote-error" class="error-text" role="alert" hidden></p>
- <div class="actions">${button('Cancel','close-modal')}${button('Displays','remote-open:displays')}${button('Match control & scoring','remote-open:control','primary')}</div>`}`;
+ <div class="actions">${button('Cancel','close-modal')}${button('Displays','remote-open:displays')}${button('Match controller','remote-open:controller')}${button('Matches & scoring','remote-open:control','primary')}</div>`}`;
 }

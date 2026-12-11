@@ -423,7 +423,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
             let mut url=tauri::Url::parse(&address).context("Enter a valid server address")?;
             if !matches!(url.scheme(),"http"|"https") || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some(){bail!("Use an HTTP or HTTPS server address without a password in the URL")}
             if url.port().is_none() && url.scheme()=="http"{url.set_port(Some(8790)).map_err(|_|anyhow::anyhow!("Invalid server port"))?;}
-            url.set_path(if p["displays"]==true{"/"}else{"/TM/"});url.set_query(Some("client=1"));url.set_fragment(None);
+            url.set_path(if p["displays"]==true{"/"}else{"/TM/"});url.set_query(Some(if p["control"]==true{"control=1&client=1"}else{"client=1"}));url.set_fragment(None);
             // External windows receive no local Tauri capability or dispatch access.
             if let Some(w)=app.get_webview_window("remote-tournament"){w.navigate(url)?;w.set_focus()?;}else{
                 tauri::WebviewWindowBuilder::new(app,"remote-tournament",tauri::WebviewUrl::External(url))
