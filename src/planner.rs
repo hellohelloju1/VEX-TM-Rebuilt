@@ -24,6 +24,7 @@ pub fn estimate(e: &Event, g: &Game) -> Result<Plan> {
     if fields == 0 {
         bail!("Add at least one field before scheduling")
     }
+    let lanes = if e.config.schedule.alternate_fields { 1 } else { fields };
     let mut p = Plan {
         blocks: vec![],
         practice: 0,
@@ -33,7 +34,7 @@ pub fn estimate(e: &Event, g: &Game) -> Result<Plan> {
     };
     for (index, b) in e.config.schedule.blocks.iter().enumerate() {
         let duration = setup::parse_time(&b.end)? - setup::parse_time(&b.start)?;
-        let capacity = (duration / b.cycle_seconds) as usize * fields;
+        let capacity = (duration / b.cycle_seconds) as usize * lanes;
         if capacity == 0 {
             bail!("Block {} is too short for one match cycle", index + 1)
         }
@@ -62,8 +63,8 @@ pub fn estimate(e: &Event, g: &Game) -> Result<Plan> {
             ));
         }
     }
-    if fields > 1 {
-        p.warnings.push(format!("Capacity assumes {fields} fields run simultaneously. Use one field if your field set alternates matches."));
+    if fields > 1 && !e.config.schedule.alternate_fields {
+        p.warnings.push(format!("Capacity assumes {fields} fields run simultaneously. Enable alternating fields to schedule one match per cycle."));
     }
     if p.practice == 0 {
         p.warnings

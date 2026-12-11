@@ -140,6 +140,8 @@ pub struct DisplayConfig {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScheduleConfig {
     #[serde(default)]
+    pub alternate_fields: bool,
+    #[serde(default)]
     pub blocks: Vec<ScheduleBlock>,
     pub practice_rounds: usize,
     pub qualification_rounds: usize,
@@ -151,6 +153,7 @@ pub struct ScheduleConfig {
 impl Default for ScheduleConfig {
     fn default() -> Self {
         Self {
+            alternate_fields: false,
             blocks: vec![],
             practice_rounds: 1,
             qualification_rounds: 4,

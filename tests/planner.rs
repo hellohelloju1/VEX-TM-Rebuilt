@@ -71,3 +71,25 @@ fn simultaneous_field_capacity_is_explicit() {
     assert!(p.warnings.iter().any(|s| s.contains("simultaneously")));
     assert!(p.appearances.values().all(|x| x == &[2, 8]));
 }
+#[test]
+fn small_tournament_alternates_fields_and_counts_single_match_cycles() {
+    let mut e=draft(); setup::preset(&mut e.config,1);
+    assert!(e.config.schedule.alternate_fields);
+    assert_eq!(e.config.fields(),vec!["Field 1","Field 2"]);
+    let mut second=e.config.schedule.blocks[0].clone();
+    e.config.schedule.blocks[0].end="09:18".into();second.start="09:18".into();
+    e.config.schedule.blocks.insert(1,second);
+    let g=Game::all().into_iter().find(|g|g.id()==e.game).unwrap();
+    let estimate=planner::estimate(&e,&g).unwrap();assert_eq!(estimate.practice,6);assert_eq!(estimate.qualifications,24);
+    setup::create_matches(&mut e,&g).unwrap();
+    for round in [1,2] {
+        let ms=e.matches.iter().filter(|m|m.round==round).collect::<Vec<_>>();
+        for (i,m) in ms.iter().enumerate(){assert_eq!(m.field,format!("Field {}",i%2+1));}
+        assert!(ms.windows(2).all(|pair|pair[0].planned<pair[1].planned));
+    }
+    let practice=e.matches.iter().filter(|m|m.round==1).collect::<Vec<_>>();
+    assert!(practice[1].planned.ends_with("09:06:00"));assert_eq!(practice[3].field,"Field 2");
+    // Older saved configurations retain simultaneous scheduling by default.
+    let mut json=serde_json::to_value(&e.config.schedule).unwrap();json.as_object_mut().unwrap().remove("alternate_fields");
+    let old:ScheduleConfig=serde_json::from_value(json).unwrap();assert!(!old.alternate_fields);
+}

@@ -51,10 +51,11 @@ pub fn preset(c: &mut EventConfig, index: usize) {
     };
     c.field_sets = vec![FieldSet {
         name: "Field Set 1".into(),
-        fields: (1..=[1, 1, 2, 4][index.min(3)])
+        fields: (1..=[1, 2, 2, 4][index.min(3)])
             .map(|n| format!("Field {n}"))
             .collect(),
     }];
+    c.schedule.alternate_fields = index == 1;
     configure_displays(c, [1, 1, 2, 3][index.min(3)]);
 }
 pub fn configure_displays(c: &mut EventConfig, pits: usize) {
@@ -116,6 +117,7 @@ pub fn create_matches(e: &mut Event, g: &Game) -> Result<()> {
     if c.schedule.cycle_seconds < 30 {
         bail!("Match cycle time must be at least 30 seconds")
     };
+    let lanes = if c.schedule.alternate_fields { 1 } else { fields.len() };
     let practice = parse_time(&c.schedule.practice_start)?;
     let qual = parse_time(&c.schedule.qualification_start)?;
     let mut roster = e.clone();
@@ -136,7 +138,7 @@ pub fn create_matches(e: &mut Event, g: &Game) -> Result<()> {
             m.number = i as u32 + 1;
             m.round = round;
             m.field = fields[i % fields.len()].clone();
-            let seconds = start + (i / fields.len()) as u64 * c.schedule.cycle_seconds;
+            let seconds = start + (i / lanes) as u64 * c.schedule.cycle_seconds;
             m.planned = format!(
                 "{:02}:{:02}:{:02}",
                 seconds / 3600,
@@ -149,7 +151,7 @@ pub fn create_matches(e: &mut Event, g: &Game) -> Result<()> {
     let practice_count = matches.iter().filter(|m| m.round == 1).count();
     if practice_count > 0
         && qual
-            < practice + (practice_count.div_ceil(fields.len()) as u64) * c.schedule.cycle_seconds
+            < practice + (practice_count.div_ceil(lanes) as u64) * c.schedule.cycle_seconds
     {
         bail!(
             "Qualification start overlaps the practice schedule; choose a later qualification start"
@@ -275,6 +277,7 @@ fn create_block_matches(e: &mut Event, g: &Game) -> Result<()> {
     if fields.is_empty() {
         bail!("Configure a field")
     };
+    let lanes = if e.config.schedule.alternate_fields { 1 } else { fields.len() };
     let mut roster = e.clone();
     for t in &mut roster.teams {
         t.checked_in = true
@@ -292,7 +295,7 @@ fn create_block_matches(e: &mut Event, g: &Game) -> Result<()> {
             bail!("Each schedule block must fit at least one match cycle")
         }
         let start = parse_time(&b.start)?;
-        let capacity = ((parse_time(&b.end)? - start) / b.cycle_seconds) as usize * fields.len();
+        let capacity = ((parse_time(&b.end)? - start) / b.cycle_seconds) as usize * lanes;
         if capacity == 0 {
             continue;
         }
@@ -305,8 +308,8 @@ fn create_block_matches(e: &mut Event, g: &Game) -> Result<()> {
             m.round = b.round;
             numbers[b.round as usize] += 1;
             m.number = numbers[b.round as usize];
-            m.field = fields[j % fields.len()].clone();
-            let seconds = start + (j / fields.len()) as u64 * b.cycle_seconds;
+            m.field = fields[(m.number as usize - 1) % fields.len()].clone();
+            let seconds = start + (j / lanes) as u64 * b.cycle_seconds;
             m.planned = format!(
                 "{} {:02}:{:02}:{:02}",
                 b.date,
