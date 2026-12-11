@@ -1,3 +1,5 @@
+import {officialChoices,startOfficialDisplay} from './official.js';
+import {connectionDialog} from './connections.js';
 import {levelUpRegion,levelUpFieldView} from './levelup-field.js';
 import {overrideRegion,overrideFieldView,selectOverrideRegion} from './override-field.js';
 import {startControl} from './control.js';
@@ -8,6 +10,7 @@ const api=(action,payload={})=>invoke('dispatch',{action,payload});
 const $=s=>document.querySelector(s), root=$('#app'), modal=$('#modal');
 const clone=x=>structuredClone(x);
 let displayDraft=null,unlockTarget='wizard',overrideSelected='red_quad_1';
+let pendingOfficial=null,officialAttempt=0;
 let boot,state,event,tab='Matches',welcome=true,wizard=null,step=0,editing=false,password='',confirmation='',plan=null,planError='',planSeq=0,matchDraft=null,skillDraft=null,selected=null,filter='',busy=false,toastTimer,displayMode=false;
 const tabs=['Matches','Teams','Skills','Eliminations','Awards','Displays','Reports','Setup'];
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
@@ -25,7 +28,7 @@ const teamLine=m=>m.alliances.map(a=>a.teams.map(t=>`${h(teamLabel(t.team))}${t.
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast')?.classList.remove('show'),6500);}
 function assign(path,value){let o=wizard||event;const a=path.split('.');while(a.length>1)o=o[a.shift()];o[a[0]]=value;}
 function accept(s){state=s;event=s.event;}
-function closeModal(){modal.close();modal.innerHTML='';modal.classList.remove('display-editor');}
+function closeModal(){officialAttempt++;modal.close();modal.innerHTML='';modal.classList.remove('display-editor');}
 function dialog(html){modal.innerHTML=html;modal.showModal();}
 function confirmAction(title,description,action){dialog(`<h2>${h(title)}</h2><p>${h(description)}</p><div class="actions">${btn('Cancel','close-modal')}${btn('Continue',action,'primary')}</div>`);}
 let matchListScroll=0,lastCenteredMatch=null;
@@ -65,7 +68,7 @@ function scoreControls(m,skills){
  if(iqRegion)(regions[iqRegion]??=[]).push(html);else if(region)(regions[region.id]??=[]).push(html);else groups[ai+1].push(html);
  }
  const dq=ai=>!skills?(m.alliances[ai]?.teams||[]).map((t,ti)=>`<div class="row"><label class="check"><input type="checkbox" data-dq="${ai},${ti}" ${t.dq?'checked':''}>${h(teamName(t.team))} DQ</label><label class="check"><input type="checkbox" data-noshow="${ai},${ti}" ${t.no_show?'checked':''}>No show</label></div>`).join(''):'';
- return `${override?overrideFieldView(regions,overrideSelected):levelup?levelUpFieldView(regions):''}<div class="alliance-score-layout">${[0,1].filter(ai=>groups[ai+1].length||m.alliances[ai]).map(ai=>`<section class="alliance-score ${!skills&&!iq?(ai?'score-blue':'score-red'):'score-neutral'}"><h3>${skills?'Skills':iq?'Teamwork':ai?'Blue alliance':'Red alliance'}</h3><div class="score-grid">${groups[ai+1].join('')}</div>${dq(ai)}</section>`).join('')}</div>${groups[0].length?`<section class="alliance-score score-shared"><h3>Match details</h3><div class="score-grid">${groups[0].join('')}</div></section>`:''}`;
+ return `${levelup?'<div class="iq-score-controls">':''}${override?overrideFieldView(regions,overrideSelected):levelup?levelUpFieldView(regions):''}<div class="alliance-score-layout">${[0,1].filter(ai=>groups[ai+1].length||m.alliances[ai]).map(ai=>`<section class="alliance-score ${!skills&&!iq?(ai?'score-blue':'score-red'):'score-neutral'}"><h3>${skills?'Skills':iq?'Teamwork':ai?'Blue alliance':'Red alliance'}</h3><div class="score-grid">${groups[ai+1].join('')}</div>${dq(ai)}</section>`).join('')}</div>${groups[0].length?`<section class="alliance-score score-shared"><h3>Match details</h3><div class="score-grid">${groups[0].join('')}</div></section>`:''}${levelup?'</div>':''}`;
 }
 function skillsPage(){return `<h1>Robot Skills Challenge</h1><div class="card"><div class="row"><select id="skill-team" style="width:280px">${options(event.teams.map(t=>[t.id,`${t.number} · ${t.name}`]),skillDraft?.alliances[0].teams[0].team||event.teams[0]?.id)}</select><select id="skill-type" style="width:250px">${options([[0,'Driving Skills'],[1,'Autonomous Coding']],skillDraft?.programming?1:0)}</select>${btn('New attempt','skill-new','primary')}</div></div>${skillDraft?`<div class="card"><h2>Score attempt</h2><div id="skill-result"></div>${scoreControls(skillDraft,true)}<div class="row" style="margin-top:20px">${btn('Record attempt','skill-record','primary')}${btn('Cancel','skill-cancel')}</div></div>`:''}<div class="table-wrap"><table><thead><tr><th>Team<th>Challenge<th>Attempt<th>Score<th>Stop time</tr></thead><tbody>${event.skills.map(s=>`<tr><td>${h(teamName(s.team))}<td>${s.programming?'Autonomous Coding':'Driving'}<td>${s.attempt}<td>${s.score}<td>${s.stop_time}</tr>`).join('')}</tbody></table></div>`;}
 function elimsPage(){
@@ -76,22 +79,22 @@ function imageUrl(s){const bytes=new Uint8Array(s.image);let str='';for(let i=0;
 const descriptions=[
  'Choose the robotics program for this tournament.',
  'Choose a starting configuration. You can review every setting in this walkthrough.',
- 'Name your event and secure connections from other computers.',
- 'This proof of concept includes the latest recovered season for each supported program.',
+ 'Enter event name and password.',
+ 'Currently, only the current game is supported.',
  'Import a CSV roster, generate numbered teams, or add teams individually.',
  'Set the size and format of the final tournament.',
- 'Name the competition fields available for matches.',
+ 'Edit competition fields available for matches.',
  'Choose the skills challenges available to your teams.',
- 'Create logical pit, field, and audience displays.',
- 'Build your event day, check capacity, and leave time for breaks.',
- 'Generate and review practice and qualification matches separately.',
- 'Select the awards to present at the end of your event.'
+ 'Create pit, field, and audience displays.',
+ 'Build the event schedule.',
+ 'Generate practice and qualification matches.',
+ 'Select available awards for the event.'
 ];
 function renderWizard(){root.innerHTML=`<div class="wizard"><aside class="wizard-aside"><div class="brand">Tournament<br>Setup</div>${boot.steps.map((s,i)=>`<div class="step ${step===i?'current':i<step?'done':''}"><b>${i<step?'✓':i+1}</b>${h(s)}</div>`).join('')}</aside><section class="wizard-main"><header class="wizard-top"><div class="eyebrow">${editing?'Edit tournament':'Create tournament'} · Step ${step+1} of 12</div><h1>${boot.steps[step]}</h1></header><div class="wizard-body">${wizardPage()}<div id="wizard-error" class="notice error" hidden></div></div><footer class="wizard-footer">${btn('Cancel','wizard-cancel','ghost')}<div class="grow"></div>${btn('Back','wizard-back','',step===0?'disabled':'')}${btn(step===11?(editing?'Save changes':'Create tournament'):'Next','wizard-next','primary',busy?'disabled':'')}</footer></section></div>`;if(step===9)refreshPlan();}
 function wizardPage(){const e=wizard,c=e.config;switch(step){
- case 0:return `<div class="grid">${[['VEX IQ','VIQC_2026_LevelUp','iq.png','Cooperative Teamwork Challenge'],['VEX V5','VRC_2026_Override','v5.png','Two alliances. Two teams per alliance.']].map(([name,id,img,desc])=>`<button class="program ${e.game===id?'selected':''}" data-action="program:${id}"><img src="${img}" alt="${name}"><h2>${name}</h2></button>`).join('')}</div>`;
+ case 0:return `<div class="grid">${[['VEX IQ','VIQC_2026_LevelUp','iq.png','Cooperative Teamwork Challenge'],['VEX V5','VRC_2026_Override','v5.png','2V2']].map(([name,id,img,desc])=>`<button class="program ${e.game===id?'selected':''}" data-action="program:${id}"><img src="${img}" alt="${name}"><h2>${name}</h2></button>`).join('')}</div>`;
  case 1:return boot.presets.map((p,i)=>`<button class="preset ${c.tournament_type===p?'selected':''}" data-action="preset:${i}">${p}<small>${['A small unofficial event, with simple defaults and a generated roster.','One competition field with a straightforward event schedule.','Two competition fields, with time to review settings.','Multiple fields and complete control over event configuration.'][i]}</small></button>`).join('');
- case 2:return `<div class="card">${field('Event name',input('name',e.name),'Used on printed reports, audience displays, and pit displays.')}<div class="form-grid">${field('Event date',input('date',e.date||today(),'date'))}${field('Venue',input('venue',e.venue))}</div></div><div class="card"><h2>Tournament network password</h2><p class="muted">Other computers use this password to connect to your server. You will not need it when reopening this tournament locally.</p><div class="form-grid">${field(editing?'New password (leave blank to keep current)':'Network password',`<input id="password" type="password" autocomplete="new-password" value="${h(password)}">`)}${field('Confirm password',`<input id="confirmation" type="password" autocomplete="new-password" value="${h(confirmation)}">`)}</div>${btn('Create random password','random-password')}${check('config.protect_options',c.protect_options,'Require this password when opening tournament options')}</div>`;
+ case 2:return `<div class="card">${field('Event name',input('name',e.name),'Used on printed reports, audience displays, and pit displays.')}<div class="form-grid">${field('Event date',input('date',e.date||today(),'date'))}${field('Venue',input('venue',e.venue))}</div></div><div class="card"><h2>Tournament network password</h2><p class="muted">Other computers use this password to connect to your server.</p><div class="form-grid">${field(editing?'New password (leave blank to keep current)':'Network password',`<input id="password" type="password" autocomplete="new-password" value="${h(password)}">`)}${field('Confirm password',`<input id="confirmation" type="password" autocomplete="new-password" value="${h(confirmation)}">`)}</div>${btn('Create random password','random-password')}${check('config.protect_options',c.protect_options,'Require this password when opening tournament options')}</div>`;
  case 3:return `<div class="card"><span class="pill">${h(game().season||'2026 / 2027')}</span><h2 style="margin-top:20px">${h(game().title)}</h2></div>`;
  case 4:return `<div class="row between" style="margin-bottom:20px"><span class="pill">${e.teams.length} teams</span><div class="row">${btn('Import CSV…','wizard-import')}${btn('Import original TM…','wizard-import-original','ghost')}${btn('Generate teams…','generate-teams')}${btn('Add team','add-team')}${btn('Clear','clear-teams','danger')}</div></div><div class="table-wrap"><table><thead><tr><th>Number<th>Age group<th>Team name<th>Organization<th></tr></thead><tbody>${e.teams.map((t,i)=>`<tr><td>${input(`teams.${i}.number`,t.number)}<td>${input(`teams.${i}.age_group`,t.age_group)}<td>${input(`teams.${i}.name`,t.name)}<td>${input(`teams.${i}.organization`,t.organization)}<td>${btn('Remove',`remove-team:${i}`,'small ghost')}</tr>`).join('')}</tbody></table></div>${!e.teams.length?'<div class="empty">Add your team list to continue.</div>':''}<p class="help">CSV columns: Number, Age Group, Team Name, Organization, City.</p>`;
  case 5:return game().cooperative?`<div class="card">${field('Teams advancing to Teamwork finals',input('config.iq_finalists',c.iq_finalists,'number','min="2" step="2"'))}<p class="help">Choose an even number. Teams are paired from the qualification rankings.</p></div>`:`<div class="card"><div class="form-grid">${field('Elimination alliances',input('config.elimination_alliances',c.elimination_alliances,'number','min="2" max="32"'))}${field('Wins to take a series',select('elimination_wins',e.elimination_wins,[[1,'One win'],[2,'Two wins']]))}</div><div class="notice">Matches are strictly 2v2. Each elimination alliance contains exactly two teams.</div>${field('Alliance selection display order',select('config.selection_order',c.selection_order,['Ranking','Team number']))}</div>`;
@@ -115,7 +118,18 @@ function dayTemplate(){dialog(`<h2>Build an event day</h2><form id="day-form"><d
 async function action(a){const [name,arg]=a.split(':');switch(name){
  case 'close-modal':closeModal();displayDraft=null;break;
  case 'install-driver':await api('install_driver',{name:arg});break;
- case 'connect-remote':dialog(`<h2>Connect to a remote tournament</h2>${field('Server address','<input id="remote-address" placeholder="192.168.1.20:8790" autocomplete="url" autofocus>')}<p class="muted">Start the event server on the host computer. Enter its tournament password in the connection window.</p><p id="remote-error" class="error-text" role="alert" hidden></p><div class="actions">${btn('Cancel','close-modal')}${btn('Displays','remote-open:displays')}${btn('Match control & scoring','remote-open:control','primary')}</div>`);break;
+ case 'connect-remote':if(pendingOfficial){dialog(officialChoices(pendingOfficial));}else dialog(connectionDialog());break;
+ case 'official-disconnect':if(pendingOfficial){const id=pendingOfficial.id;pendingOfficial=null;await api('official_display_disconnect',{id});}dialog(connectionDialog('official'));break;
+ case 'remote-type':officialAttempt++;dialog(connectionDialog(arg));break;
+ case 'official-connect':{
+  const attempt=++officialAttempt,button=modal.querySelector('[data-action="official-connect"]'),error=$('#remote-error');button.disabled=true;error.hidden=true;
+  try{const address=$('#official-address').value,password=$('#official-password').value;const connected=await api('official_display_connect',{address,password});if(attempt!==officialAttempt||!modal.open||!modal.querySelector('#official-password')){await api('official_display_disconnect',{id:connected.id});break;}$('#official-password').value='';pendingOfficial=connected;modal.innerHTML=officialChoices(connected);}
+  catch(e){if(attempt===officialAttempt&&error.isConnected){error.hidden=false;error.textContent=String(e);button.disabled=false;}}break;
+ }
+ case 'official-select':{
+  const buttons=[...modal.querySelectorAll('[data-action^="official-select:"]')];buttons.forEach(b=>b.disabled=true);
+  const error=$('#remote-error');try{await api('official_display_select',{id:pendingOfficial.id,key:a.slice(a.indexOf(':')+1),fullscreen:$('#official-fullscreen')?.checked===true});closeModal();toast('Official TM display connected');}catch(e){error.hidden=false;error.textContent=String(e);buttons.forEach(b=>b.disabled=false);}break;
+ }
  case 'remote-open':{const error=$('#remote-error');try{await api('remote_connect',{address:$('#remote-address').value,displays:arg==='displays'});closeModal();}catch(e){error.hidden=false;error.textContent=String(e);}break;}
  case 'new':if(!welcome&&state.dirty){confirmAction('Create a new tournament?','Unsaved changes in the current tournament will be discarded.','new-confirm');}else await beginNewTournament();break;
  case 'new-confirm':closeModal();await beginNewTournament();break;
@@ -210,8 +224,12 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  const checkDraft=clone(draft);if(!checkDraft.config.schedule.blocks.some(x=>x.round===2)){const x=clone(b);x.date='2099-12-31';x.round=2;checkDraft.config.schedule.blocks.push(x);}await api('plan',{event:checkDraft});wizard=draft;invalidate();closeModal();render();}
  if(f.id==='day-form'){const fields=planStats(wizard,4).fields,slots=game().team_size*2,cycle=Math.round(+f.cycle.value*60),blocks=[];for(const[round,start,rounds]of[[1,f.practice_start.value,+f.practice_rounds.value],[2,f.qualification_start.value,+f.qualification_rounds.value]]){if(rounds>0)blocks.push({date:f.date.value,start,end:balancedEnd(start,wizard.teams.length,slots,fields,rounds,cycle),round,cycle_seconds:cycle});}const draft=clone(wizard);draft.config.schedule.blocks=blocks;await api('plan',{event:draft});wizard=draft;invalidate();closeModal();render();}
  }catch(error){const target=f.querySelector('.error')||$('#toast');target.hidden=false;target.textContent=error;}});
+modal.addEventListener('close',()=>{officialAttempt++;});
 document.addEventListener('keydown',e=>{const region=e.target.closest?.('[data-override-region]');if(region&&(e.key==='Enter'||e.key===' ')){e.preventDefault();overrideSelected=region.dataset.overrideRegion;selectOverrideRegion(root,overrideSelected);return;}if((e.metaKey||e.ctrlKey)&&e.key==='s'&&!wizard){e.preventDefault();action('save').catch(e=>toast(String(e)));}});
-async function init(){if(!invoke){root.innerHTML='<main class="welcome"><h1>Open the Tauri application</h1><p>This interface connects to the native Rust tournament engine through Tauri.</p></main>';return;}if(new URLSearchParams(location.search).has('control')){displayMode=true;await startControl(api);return;}const id=new URLSearchParams(location.search).get('display');if(id){displayMode=true;await startDisplay(+id,()=>api('snapshot'));return;}boot=await api('bootstrap');accept(boot.state);if(window.__TM_REMOTE__){welcome=false;tab='Matches';}render();setInterval(async()=>{if(wizard||welcome||modal.open)return;try{const s=await api('snapshot');const oldRevision=state.revision,oldActive=state.active;state=s;if(!['Awards','Teams'].includes(tab))event=s.event;updateTimer();if(tab==='Matches'&&oldActive!==s.active)restoreMatchPosition();if(s.revision!==oldRevision&&!['Awards','Teams','Matches','Skills','Eliminations','Setup'].includes(tab))render();}catch{}},400);}
+async function init(){const official=new URLSearchParams(location.search).get('official');if(official&&invoke){displayMode=true;await startOfficialDisplay(api,Number(official));return;}if(!invoke){root.innerHTML='<main class="welcome"><h1>Open the Tauri application</h1><p>This interface connects to the native Rust tournament engine through Tauri.</p></main>';return;}if(new URLSearchParams(location.search).has('control')){displayMode=true;await startControl(api);return;}const id=new URLSearchParams(location.search).get('display');if(id){displayMode=true;await startDisplay(+id,()=>api('snapshot'));return;}if(window.__TAURI__?.event?.listen)await window.__TAURI__.event.listen('official-display-closed',async({payload:id})=>{
+ if(pendingOfficial?.id!==id)return;
+ try{const connection=await api('official_display_snapshot',{id});if(pendingOfficial?.id!==id)return;pendingOfficial=connection;dialog(officialChoices(connection));}catch(e){toast(String(e));}
+ });boot=await api('bootstrap');accept(boot.state);if(window.__TM_REMOTE__){welcome=false;tab='Matches';}render();setInterval(async()=>{if(wizard||welcome||modal.open)return;try{const s=await api('snapshot');const oldRevision=state.revision,oldActive=state.active;state=s;if(!['Awards','Teams'].includes(tab))event=s.event;updateTimer();if(tab==='Matches'&&oldActive!==s.active)restoreMatchPosition();if(s.revision!==oldRevision&&!['Awards','Teams','Matches','Skills','Eliminations','Setup'].includes(tab))render();}catch{}},400);}
 init().catch(e=>{root.innerHTML=`<main class="welcome"><h1>Unable to start</h1><p>${h(e)}</p></main>`;});
 
 function openDisplayEditor(){displayDraft={displays:clone(event.config.displays),sponsors:clone(event.config.sponsors)};renderDisplayEditor();}

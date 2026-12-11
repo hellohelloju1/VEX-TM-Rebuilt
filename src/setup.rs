@@ -20,7 +20,7 @@ pub const PRESETS: [&str; 4] = [
     "Medium tournament",
     "Large event / Expert",
 ];
-pub const AWARDS: [&str; 12] = [
+pub const AWARDS: [&str; 16] = [
     "Excellence Award",
     "Tournament Champions",
     "Tournament Finalists",
@@ -30,9 +30,13 @@ pub const AWARDS: [&str; 12] = [
     "Design Award",
     "Innovate Award",
     "Think Award",
+    "Inspire Award",
+    "Create Award",
+    "Build Award",
     "Amaze Award",
     "Judges' Award",
     "Sportsmanship Award",
+    "Energy Award",
 ];
 pub fn preset(c: &mut EventConfig, index: usize) {
     c.tournament_type = PRESETS[index.min(3)].into();

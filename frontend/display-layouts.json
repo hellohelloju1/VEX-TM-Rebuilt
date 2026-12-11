@@ -1,0 +1,217 @@
+{
+  "Pit:Rankings": {
+    "regions": {
+      "rankings": {
+        "x": -0.05135486523310344,
+        "y": 0.19980677851924192,
+        "scale": 1,
+        "hidden": false
+      },
+      "logo": {
+        "x": 0.863329569498698,
+        "y": -0.2207554711235894,
+        "scale": 0.9,
+        "hidden": false
+      },
+      "text:rank": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "hidden": false
+      },
+      "text:team": {
+        "x": 0,
+        "y": 0.04415158872251158,
+        "scale": 1,
+        "hidden": false
+      },
+      "text:rankings": {
+        "x": 0,
+        "y": -0.04864162868923611,
+        "scale": 1,
+        "hidden": false
+      },
+      "schedule": {
+        "x": -0.09663899739583334,
+        "y": 0.12054443359375,
+        "scale": 1,
+        "hidden": false
+      }
+    },
+    "texts": {
+      "rank": "RK"
+    }
+  },
+  "Pit:Skills Rankings": {
+    "regions": {
+      "logo": {
+        "x": 1.068751017252604,
+        "y": 0.003741582234700521,
+        "scale": 0.9,
+        "hidden": false
+      }
+    }
+  },
+  "Audience:Schedule": {
+    "regions": {
+      "table": {
+        "x": 0,
+        "y": 0.09428660074869792,
+        "scale": 1,
+        "hidden": false
+      },
+      "text:match": {
+        "x": 0.026940107345581055,
+        "y": 0,
+        "scale": 1,
+        "hidden": false
+      },
+      "text:teams": {
+        "x": 0,
+        "y": 0.10701073540581597,
+        "scale": 1,
+        "hidden": false
+      }
+    }
+  },
+  "Field:Timer": {
+    "regions": {
+      "status": {
+        "x": -51.79206848144531,
+        "y": -12,
+        "scale": 2.05,
+        "hidden": false
+      },
+      "teams": {
+        "x": -4.932537078857422,
+        "y": -3.3,
+        "scale": 1.1,
+        "hidden": false
+      },
+      "timer": {
+        "x": -7.398802439371745,
+        "y": 0,
+        "scale": 1.15,
+        "hidden": false
+      }
+    }
+  },
+  "Audience:Inspection": {
+    "regions": {
+      "title": {
+        "x": 0,
+        "y": 0,
+        "scale": 1,
+        "hidden": false
+      },
+      "table": {
+        "x": 0,
+        "y": 0.046395195855034724,
+        "scale": 1,
+        "hidden": false
+      }
+    }
+  },
+  "Audience:Logo": {
+    "regions": {
+      "text:modeLogo": {
+        "x": -33.3,
+        "y": 0,
+        "scale": 1,
+        "hidden": false
+      },
+      "logo": {
+        "x": 100,
+        "y": 0,
+        "scale": 1,
+        "hidden": false
+      },
+      "logoStage": {
+        "x": -7.398834228515624,
+        "y": -11.99469107168692,
+        "scale": 1.15,
+        "hidden": false
+      }
+    },
+    "background": "#ffffff"
+  },
+  "Audience:Up Next": {
+    "regions": {
+      "text:driver": {
+        "x": -0.05345821380615234,
+        "y": -0.0007470448811848981,
+        "scale": 1,
+        "hidden": false
+      },
+      "upcoming": {
+        "x": 0,
+        "y": 62.8,
+        "scale": 1,
+        "hidden": false
+      },
+      "teams": {
+        "x": 0.0008416175842285156,
+        "y": -0.04938973320855035,
+        "scale": 1,
+        "hidden": false
+      }
+    }
+  },
+  "Audience:In-Match": {
+    "regions": {}
+  },
+  "Audience:Saved Match Results": {
+    "regions": {
+      "upcoming": {
+        "x": 0,
+        "y": 62.3,
+        "scale": 1,
+        "hidden": false
+      }
+    }
+  },
+  "Audience:Rankings": {
+    "regions": {},
+    "texts": {
+      "rank": "RK"
+    }
+  },
+  "Audience:Alliance Selection": {
+    "regions": {
+      "text:seed": {
+        "x": 0,
+        "y": -0.04938973320855035,
+        "scale": 1,
+        "hidden": false
+      },
+      "alliances": {
+        "x": -0.02778172492980957,
+        "y": -0.049387613932291664,
+        "scale": 1,
+        "hidden": false
+      }
+    },
+    "texts": {
+      "scheduled": "Scheduled start in {time}"
+    }
+  },
+  "Audience:Skills Rankings": {
+    "regions": {},
+    "texts": {
+      "rank": "RK"
+    }
+  },
+  "Audience:Elim Bracket": {
+    "regions": {}
+  },
+  "Audience:Award Slides": {
+    "regions": {
+      "award": {
+        "x": -14.797668457031248,
+        "y": -17.905218336317276,
+        "scale": 1.3,
+        "hidden": false
+      }
+    }
+  }
+}

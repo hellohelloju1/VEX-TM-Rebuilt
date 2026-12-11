@@ -7,7 +7,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
-use tauri::{Manager, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 use tournament_manager_rs::{
     auth, bracket, display_settings,
     field_control::AUDIENCE_MODES,
@@ -196,7 +196,7 @@ fn ensure_edit(s: &Session) -> Result<()> {
     };
     Ok(())
 }
-fn execute(action: &str, p: Value, shared: &Shared, app: &tauri::AppHandle) -> Result<Value> {
+fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) -> Result<Value> {
     // Native dialogs must not hold the session lock: the field-control worker keeps running.
     match action {
         "new_file" => {
@@ -386,6 +386,34 @@ fn execute(action: &str, p: Value, shared: &Shared, app: &tauri::AppHandle) -> R
         }
         "install_driver" => {
             tournament_manager_rs::platform::install_driver(p["name"].as_str().unwrap_or(""))?;
+            return Ok(Value::Null);
+        }
+        "official_display_connect" => {
+            let password=match p.get_mut("password").map(Value::take){Some(Value::String(value))=>value,_=>String::new()};
+            return tournament_manager_rs::official_display::connect(p["address"].as_str().unwrap_or(""),password);
+        }
+        "official_display_snapshot" => {
+            return tournament_manager_rs::official_display::snapshot(p["id"].as_u64().context("Missing display connection")?);
+        }
+        "official_display_disconnect" => {
+            let id=p["id"].as_u64().context("Missing display connection")?;
+            tournament_manager_rs::official_display::disconnect(id);
+            if let Some(window)=app.get_webview_window(&format!("official-{id}")){window.close()?;}
+            return Ok(Value::Null);
+        }
+        "official_display_select" => {
+            let id=p["id"].as_u64().context("Missing display connection")?;
+            let selected=tournament_manager_rs::official_display::select(id,p["key"].as_str().unwrap_or(""))?;
+            let label=format!("official-{id}");
+            if let Some(window)=app.get_webview_window(&label) {
+                window.set_fullscreen(p["fullscreen"]==true)?;
+                window.set_focus()?;
+                return Ok(Value::Null);
+            }
+            let result=tauri::WebviewWindowBuilder::new(app,&label,tauri::WebviewUrl::App(format!("index.html?official={id}").into()))
+                .title(selected["name"].as_str().unwrap_or("Official TM display"))
+                .inner_size(1280.,800.).min_inner_size(400.,300.).fullscreen(p["fullscreen"]==true).build();
+            if let Err(error)=result {return Err(error.into());}
             return Ok(Value::Null);
         }
         "remote_connect" => {
@@ -1011,7 +1039,8 @@ async fn dispatch(
             "timer",
         ]
         .contains(&action.as_str());
-    if window.label() != "main" && !field_allowed && action != "snapshot" {
+    let official_allowed = action=="official_display_snapshot" && payload.as_ref().and_then(|p|p["id"].as_u64()).is_some_and(|id|window.label()==format!("official-{id}"));
+    if window.label() != "main" && !field_allowed && !official_allowed && action != "snapshot" {
         return Err("Displays are read-only".into());
     }
     let shared = state.inner().clone();
@@ -1021,6 +1050,10 @@ async fn dispatch(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+fn simple_response(stream:&mut std::net::TcpStream,status:&str,mime:&str,bytes:&[u8],extra:&str){
+    let _=write!(stream,"HTTP/1.1 {status}\r\nContent-Type: {mime}; charset=utf-8\r\nCache-Control: no-store\r\nPragma: no-cache\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",bytes.len());
+    let _=stream.write_all(bytes);
 }
 fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
     let mut sessions = tournament_manager_rs::web_sessions::Sessions::default();
@@ -1047,6 +1080,30 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
             .and_then(|c| tournament_manager_rs::web_sessions::cookie(c))
             .unwrap_or("");
         let allowed = sessions.valid(token, &s.event.config.password_hash);
+        let simple_path=path.split('?').next().unwrap_or("");
+        if simple_path=="/simple"||simple_path.starts_with("/simple/") {
+            use tournament_manager_rs::simple_display as legacy;
+            let asset:Option<(&str,&[u8])>=match simple_path{
+                "/simple/style.css"=>Some(("text/css",include_bytes!("../frontend/simple.css"))),
+                "/simple/simple.js"=>Some(("text/javascript",include_bytes!("../frontend/simple.js"))),
+                "/simple/font.ttf"=>Some(("font/ttf",include_bytes!("../frontend/fonts/ReadexPro.ttf"))),_=>None};
+            if let Some((mime,bytes))=asset{drop(s);simple_response(&mut stream,"200 OK",mime,bytes,"");continue;}
+            if simple_path=="/simple/login" && request.method=="POST"{
+                let valid=legacy::password(&request).is_some_and(|pw|tournament_manager_rs::web_control::authorized(Some(&pw),&s.event.config.password_hash));
+                if valid{let token=sessions.create(&s.event.config.password_hash);let headers=format!("Location: /simple\r\nSet-Cookie: tm_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800\r\nSet-Cookie: tm_session=; HttpOnly; SameSite=Strict; Path=/TM; Max-Age=0\r\n");drop(s);simple_response(&mut stream,"303 See Other","text/html",b"",&headers);}else{drop(s);simple_response(&mut stream,"401 Unauthorized","text/html",legacy::login(true).as_bytes(),"");}continue;
+            }
+            if simple_path=="/simple/logout" && legacy::valid_form(&request){sessions.remove(token);drop(s);simple_response(&mut stream,"303 See Other","text/html",b"","Location: /simple\r\nSet-Cookie: tm_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0\r\nSet-Cookie: tm_session=; HttpOnly; SameSite=Strict; Path=/TM; Max-Age=0\r\n");continue;}
+            if !allowed{let status=if simple_path=="/simple/frame"{"401 Unauthorized"}else{"200 OK"};drop(s);simple_response(&mut stream,status,"text/html",legacy::login(false).as_bytes(),"");continue;}
+            if request.method!="GET"{drop(s);simple_response(&mut stream,"405 Method Not Allowed","text/plain",b"Use GET","");continue;}
+            if simple_path=="/simple/program.png"{let bytes:&[u8]=if s.event.game.starts_with("VIQC"){include_bytes!("../assets/iq-display.png")}else{include_bytes!("../assets/v5-display.png")};drop(s);simple_response(&mut stream,"200 OK","image/png",bytes,"");continue;}
+            if simple_path=="/simple/sponsor"{let image=legacy::query(path,"id").and_then(|v|v.parse::<usize>().ok()).and_then(|id|s.event.config.sponsors.get(id)).map(|s|s.image.clone());drop(s);if let Some(image)=image.filter(|i|!i.is_empty()){simple_response(&mut stream,"200 OK",if image.starts_with(&[137,80]){"image/png"}else{"image/jpeg"},&image,"");}else{simple_response(&mut stream,"404 Not Found","text/plain",b"Sponsor not found","");}continue;}
+            if !matches!(simple_path,"/simple"|"/simple/"|"/simple/frame"){drop(s);simple_response(&mut stream,"404 Not Found","text/plain",b"Not found","");continue;}
+            let requested=legacy::query(path,"display");let id=requested.as_ref().and_then(|v|v.parse::<u32>().ok());
+            if requested.is_some()&&id.is_none(){drop(s);simple_response(&mut stream,"400 Bad Request","text/plain",b"Invalid display","");continue;}
+            let state=snapshot(&s);drop(s);let now=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+            let html=if simple_path=="/simple/frame"{id.and_then(|id|legacy::frame(&state,id,now))}else{legacy::page(&state,id,now)};
+            if let Some(html)=html{simple_response(&mut stream,"200 OK","text/html",html.as_bytes(),"");}else{simple_response(&mut stream,"404 Not Found","text/html",b"Display not found. <a href=\"/simple\">Choose a display</a>","");}continue;
+        }
         if path == "/TM/login" || path == "/login" {
             let valid = tournament_manager_rs::web_control::valid_post(&request)
                 && serde_json::from_slice::<Value>(&request.body)
@@ -1183,6 +1240,9 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                 ),
                 "tm.css" => ("text/css", include_bytes!("../frontend/tm.css")),
                 "app.js" => ("text/javascript", include_bytes!("../frontend/app.js")),
+                "connections.js" => ("text/javascript", include_bytes!("../frontend/connections.js")),
+                "official.js" => ("text/javascript", include_bytes!("../frontend/official.js")),
+                "iq-timing.js" => ("text/javascript", include_bytes!("../frontend/iq-timing.js")),
                 "control.js" => ("text/javascript", include_bytes!("../frontend/control.js")),
                 "displays.js" => ("text/javascript", include_bytes!("../frontend/displays.js")),
                 "planner.js" => ("text/javascript", include_bytes!("../frontend/planner.js")),
@@ -1255,6 +1315,7 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     "text/javascript",
                     include_str!("../frontend/remote.js").into(),
                 ),
+                "/iq-timing.js" => ("200 OK", "text/javascript", include_str!("../frontend/iq-timing.js").into()),
                 "/displays.js" => (
                     "200 OK",
                     "text/javascript",
@@ -1338,6 +1399,16 @@ pub fn run() {
         .manage(shared)
         .invoke_handler(tauri::generate_handler![dispatch])
         .on_window_event(|w, e| {
+            if matches!(e,tauri::WindowEvent::Destroyed){
+                if let Some(id)=w.label().strip_prefix("official-").and_then(|s|s.parse::<u64>().ok()){
+                    if let Some(main)=w.app_handle().get_webview_window("main") {
+                        let _=main.show();
+                        let _=main.set_focus();
+                        let _=main.emit("official-display-closed",id);
+                    }
+                }
+                if w.label()=="main"{tournament_manager_rs::official_display::disconnect_all();}
+            }
             if w.label() == "main" {
                 if let tauri::WindowEvent::CloseRequested {api,..}=e {
                     let state=w.state::<Shared>();

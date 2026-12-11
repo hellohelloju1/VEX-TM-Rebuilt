@@ -130,3 +130,58 @@ dialog{padding:24px;max-width:700px;border-radius:0}dialog .actions{gap:10px;mar
 @media(max-height:320px){.upcoming .place,.upcoming .place strong{font-size:9px}.upcoming .teams{font-size:9px}.result-score{font-size:14px}.upcoming b{font-size:13px}.completed-label small{font-size:8px}}
 @media(max-height:360px) and (max-width:760px){.pit-right{grid-template-rows:auto repeat(2,minmax(0,1fr))}.pit-right .upcoming:nth-of-type(n+5){display:none}.pit-right .upcoming{padding:3px}.pit-right .upcoming .place strong{-webkit-line-clamp:1}}
 .levelup-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.levelup-goal{min-width:0;border:1px solid var(--line);border-top:4px solid var(--region-color);background:var(--region-bg);padding:12px}.levelup-goal h3{color:var(--region-color);font-size:16px;margin:0 0 10px}.levelup-crop{display:block;width:100%;height:180px;background:#111;margin-bottom:12px}.levelup-goal .score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.levelup-goal .score-control label{text-transform:capitalize}.levelup-goal:last-child{grid-column:1/-1}.levelup-goal:last-child .levelup-crop{height:160px}.levelup-goal:last-child .score-grid{grid-template-columns:1fr}@media(max-width:760px){.levelup-goals{grid-template-columns:minmax(0,1fr)}.levelup-goal .score-grid{grid-template-columns:minmax(0,1fr)}.levelup-crop{height:160px}}
+
+/* IQ controls fit their card, including tablet split views. */
+.levelup-scoring .levelup-goals{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.levelup-scoring .levelup-goal .score-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.iq-score-controls .score-control{min-width:0;container:iq-score / inline-size}
+.iq-score-controls .score-control label{overflow-wrap:anywhere}
+.iq-score-controls .score-control .score-stepper{min-width:0;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.iq-score-controls .score-control .score-stepper button{min-width:0;width:100%;padding:0;min-height:48px;font-size:20px;white-space:nowrap}
+.iq-score-controls .score-control .score-stepper input{grid-column:1/-1;grid-row:2;min-width:0;width:100%;max-width:none;min-height:48px}
+.iq-score-controls .score-control [data-score-step="-5"]{grid-column:1;grid-row:1}
+.iq-score-controls .score-control [data-score-step="-1"]{grid-column:2;grid-row:1}
+.iq-score-controls .score-control [data-score-step="1"]{grid-column:1;grid-row:3}
+.iq-score-controls .score-control [data-score-step="5"]{grid-column:2;grid-row:3}
+@container iq-score (min-width:280px){
+ .iq-score-controls .score-control .score-stepper{grid-template-columns:minmax(44px,1fr) minmax(44px,1fr) minmax(56px,1.2fr) minmax(44px,1fr) minmax(44px,1fr)}
+ .iq-score-controls .score-control .score-stepper input{grid-column:3;grid-row:1}
+ .iq-score-controls .score-control [data-score-step="-5"]{grid-column:1;grid-row:1}
+ .iq-score-controls .score-control [data-score-step="-1"]{grid-column:2;grid-row:1}
+ .iq-score-controls .score-control [data-score-step="1"]{grid-column:4;grid-row:1}
+ .iq-score-controls .score-control [data-score-step="5"]{grid-column:5;grid-row:1}
+}
+
+.iq-driver-switch{flex:none;min-width:0;margin:8px 0;padding:10px;border:3px solid #fff2a6;background:#ffd43b;color:#201800;text-align:center;line-height:1.2}
+.iq-driver-switch>strong{display:block;font-size:clamp(20px,3.5vmin,50px);overflow-wrap:anywhere;letter-spacing:.02em}
+.control-timer .iq-driver-switch>strong{font-size:20px}
+.display-root:has(>.iq-driver-switch) .display-clock{min-height:0}
+@media(max-height:420px){.display-root>.iq-driver-switch{padding:4px;margin:3px 0}.display-root>.iq-driver-switch>strong{font-size:14px}}
+.official-connection-status{position:fixed;top:0;left:0;right:0;z-index:1000;padding:12px 20px;background:#facc15;color:#161616;font-size:clamp(16px,2vw,28px);font-weight:700;text-align:center}.official-connection-status[hidden]{display:none}
+/* VISUAL DISPLAY EDITOR */
+body[data-display-kind="Pit"][data-display-screen="Rankings"] .display-root .pit-left{position:relative;left:-0.05135486523310344vw;top:0.19980677851924192vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Pit"][data-display-screen="Rankings"] .display-root .display-head>div:last-child{position:relative;left:0.863329569498698vw;top:-0.2207554711235894vh;scale:0.9;transform-origin:top left;}
+body[data-display-kind="Pit"][data-display-screen="Rankings"] .display-root [data-display-text="rank"]{position:relative;left:0vw;top:0vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Pit"][data-display-screen="Rankings"] .display-root [data-display-text="team"]{position:relative;left:0vw;top:0.04415158872251158vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Pit"][data-display-screen="Rankings"] .display-root [data-display-text="rankings"]{position:relative;left:0vw;top:-0.04864162868923611vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Pit"][data-display-screen="Rankings"] .display-root .pit-right{position:relative;left:-0.09663899739583334vw;top:0.12054443359375vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Pit"][data-display-screen="Skills Rankings"] .display-root .display-head>div:last-child{position:relative;left:1.068751017252604vw;top:0.003741582234700521vh;scale:0.9;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Schedule"] .display-root .table-wrap{position:relative;left:0vw;top:0.09428660074869792vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Schedule"] .display-root [data-display-text="match"]{position:relative;left:0.026940107345581055vw;top:0vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Audience"][data-display-screen="Schedule"] .display-root [data-display-text="teams"]{position:relative;left:0vw;top:0.10701073540581597vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Field"][data-display-screen="Timer"] .display-root .match-status{position:relative;left:-51.79206848144531vw;top:-12vh;scale:2.05;transform-origin:top left;}
+body[data-display-kind="Field"][data-display-screen="Timer"] .display-root .display-teams{position:relative;left:-4.932537078857422vw;top:-3.3vh;scale:1.1;transform-origin:top left;}
+body[data-display-kind="Field"][data-display-screen="Timer"] .display-root .display-clock{position:relative;left:-7.398802439371745vw;top:0vh;scale:1.15;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Inspection"] .display-root .display-head h1{position:relative;left:0vw;top:0vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Inspection"] .display-root .table-wrap{position:relative;left:0vw;top:0.046395195855034724vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Logo"] .display-root{background:#ffffff!important}
+body[data-display-kind="Audience"][data-display-screen="Logo"] .display-root [data-display-text="modeLogo"]{position:relative;left:-33.3vw;top:0vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Audience"][data-display-screen="Logo"] .display-root .display-head>div:last-child{position:relative;left:100vw;top:0vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Logo"] .display-root .audience-logo-stage{position:relative;left:-7.398834228515624vw;top:-11.99469107168692vh;scale:1.15;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Up Next"] .display-root [data-display-text="driver"]{position:relative;left:-0.05345821380615234vw;top:-0.0007470448811848981vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Audience"][data-display-screen="Up Next"] .display-root .audience-upcoming{position:relative;left:0vw;top:62.8vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Up Next"] .display-root .display-teams{position:relative;left:0.0008416175842285156vw;top:-0.04938973320855035vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Saved Match Results"] .display-root .audience-upcoming{position:relative;left:0vw;top:62.3vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Alliance Selection"] .display-root [data-display-text="seed"]{position:relative;left:0vw;top:-0.04938973320855035vh;scale:1;transform-origin:top left;display:inline-block;}
+body[data-display-kind="Audience"][data-display-screen="Alliance Selection"] .display-root .alliance-selection-stage{position:relative;left:-0.02778172492980957vw;top:-0.049387613932291664vh;scale:1;transform-origin:top left;}
+body[data-display-kind="Audience"][data-display-screen="Award Slides"] .display-root .award-slide{position:relative;left:-14.797668457031248vw;top:-17.905218336317276vh;scale:1.3;transform-origin:top left;}

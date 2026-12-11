@@ -18,3 +18,5 @@ pub mod web_sessions;
 pub mod display_time;
 
 pub mod platform;
+pub mod simple_display;
+pub mod official_display;

@@ -9,3 +9,6 @@
 
 /native/v5-bridge.exe
 /native/v5-bridge.obj
+
+/gen/
+**/__pycache__/
