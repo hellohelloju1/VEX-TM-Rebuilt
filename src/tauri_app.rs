@@ -1218,6 +1218,18 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                         execute("hardware",payload,&shared,&app)
                     } else { execute(action, data["payload"].clone(), &shared, &app) }
                 })();
+                // Operator pages do not render sponsor image bytes. Keep them on /state for displays.
+                let result=result.map(|mut value| {
+                    for state in [&mut value] {
+                        if let Some(sponsors)=state.pointer_mut("/event/config/sponsors").and_then(Value::as_array_mut) {
+                            for sponsor in sponsors {sponsor["image"]=json!([]);}
+                        }
+                        if let Some(sponsors)=state.pointer_mut("/state/event/config/sponsors").and_then(Value::as_array_mut) {
+                            for sponsor in sponsors {sponsor["image"]=json!([]);}
+                        }
+                    }
+                    value
+                });
                 let (status, body) = match result {
                     Ok(v) => ("200 OK", v.to_string()),
                     Err(e) => (
@@ -1245,6 +1257,7 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     include_bytes!("../frontend/tm-bridge.js"),
                 ),
                 "tm.css" => ("text/css", include_bytes!("../frontend/tm.css")),
+                "browser-scoring.js" => ("text/javascript", include_bytes!("../frontend/browser-scoring.js")),
                 "app.js" => ("text/javascript", include_bytes!("../frontend/app.js")),
                 "connections.js" => ("text/javascript", include_bytes!("../frontend/connections.js")),
                 "official.js" => ("text/javascript", include_bytes!("../frontend/official.js")),

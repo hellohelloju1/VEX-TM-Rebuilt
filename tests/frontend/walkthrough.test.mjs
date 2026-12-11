@@ -33,6 +33,6 @@ test('Tauri walkthrough edits blocks, rejects overlaps, previews appearances, an
  state.event.game='VIQC_2026_LevelUp';window.__TM_REMOTE__=true;await click('tab:Matches');
  assert.ok(document.querySelector('.iq-score-controls .levelup-scoring'));
  const iqInputs=[...document.querySelectorAll('.iq-score-controls .score-stepper input')];assert.equal(iqInputs.length,10);
- const iqGoal=document.querySelector('.iq-score-controls input[data-score="goal_level_4"]');assert.ok(iqGoal);const iqBefore=Number(iqGoal.value);iqGoal.closest('.score-stepper').querySelector('[data-score-step="1"]').click();await settle();assert.equal(Number(iqGoal.value),iqBefore+1);assert.ok(calls.some(c=>c.action==='submit'&&c.payload.draft&&c.payload.match.values.goal_level_4===iqBefore+1));
+ const iqGoal=document.querySelector('.iq-score-controls input[data-score="goal_level_4"]');assert.ok(iqGoal);const iqBefore=Number(iqGoal.value);iqGoal.closest('.score-stepper').querySelector('[data-score-step="1"]').click();await settle();assert.equal(Number(iqGoal.value),iqBefore+1);assert.ok(Array.from({length:window.localStorage.length},(_,i)=>window.localStorage.getItem(window.localStorage.key(i))).some(v=>JSON.parse(v)?.values?.goal_level_4===iqBefore+1));
  globalThis.Event=oldEvent;globalThis.setInterval=oldInterval;await win.happyDOM.close();
 });
