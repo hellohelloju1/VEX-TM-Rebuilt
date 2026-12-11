@@ -35,6 +35,7 @@ struct Session {
     timer: Timer,
     timer_sync_id:u64,
     remote_controller:bool,
+    remote_audio:bool,
     controller_owner:Option<String>,
     controller_fields:tournament_manager_rs::field_routing::ControllerFields,
     countdown: Option<Duration>,
@@ -68,6 +69,7 @@ impl Default for Session {
             auto_results: false,
             timer_sync_id:0,
             remote_controller:false,
+            remote_audio:false,
             controller_owner:None,
             controller_fields:Default::default(),
             timer: Timer::new(15, 105),
@@ -845,6 +847,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
                     let match_field=s.event.matches.iter().find(|m|Some(m.id)==s.active).map(|m|m.field.clone()).unwrap_or_default();
                     s.controller_owner=s.controller_fields.owner(&match_field,Instant::now());
                     if s.controller_owner.is_none()&&s.controller_fields.is_remote(&match_field){bail!("The controller assigned to this field is disconnected; reconnect it before starting")};
+                    s.remote_audio=p["local_sounds"].as_bool().unwrap_or(false);
                     s.remote_controller=s.controller_owner.is_some()||p["local_controller"].as_bool().unwrap_or(false);
                     s.countdown = Some(Duration::from_secs(3));
                     s.audience = "In-Match".into();
@@ -855,7 +858,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
                 "reset" => reset(&mut s),
                 _ => bail!("Unknown timer command"),
             };
-            if s.sounds {
+            if s.sounds && !s.remote_controller && !s.remote_audio {
                 let sound = match cmd {
                     "pause" if before != s.timer.phase => Some("Pause.wav"),
                     "resume" if before != s.timer.phase => Some("Start.wav"),
@@ -1283,12 +1286,18 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     "text/javascript",
                     include_bytes!("../frontend/tm-bridge.js"),
                 ),
+                "audio/Start.wav" => ("audio/wav", include_bytes!("../assets/Sounds/Start.wav")),
+                "audio/Pause.wav" => ("audio/wav", include_bytes!("../assets/Sounds/Pause.wav")),
+                "audio/Stop.wav" => ("audio/wav", include_bytes!("../assets/Sounds/Stop.wav")),
+                "audio/Abort.wav" => ("audio/wav", include_bytes!("../assets/Sounds/Abort.wav")),
+                "audio/Warning.wav" => ("audio/wav", include_bytes!("../assets/Sounds/Warning.wav")),
                 "tm.css" => ("text/css", include_bytes!("../frontend/tm.css")),
                 "browser-scoring.js" => ("text/javascript", include_bytes!("../frontend/browser-scoring.js")),
                 "app.js" => ("text/javascript", include_bytes!("../frontend/app.js")),
                 "connections.js" => ("text/javascript", include_bytes!("../frontend/connections.js")),
                 "official.js" => ("text/javascript", include_bytes!("../frontend/official.js")),
                 "iq-timing.js" => ("text/javascript", include_bytes!("../frontend/iq-timing.js")),
+                "remote-sounds.js" => ("text/javascript", include_bytes!("../frontend/remote-sounds.js")),
                 "remote-hardware.js" => ("text/javascript", include_bytes!("../frontend/remote-hardware.js")),
                 "remote-clock.js" => ("text/javascript", include_bytes!("../frontend/remote-clock.js")),
                 "control.js" => ("text/javascript", include_bytes!("../frontend/control.js")),
@@ -1358,6 +1367,7 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     "text/css",
                     include_str!("../frontend/style.css").into(),
                 ),
+                "/remote-sounds.js" => ("200 OK","text/javascript",include_str!("../frontend/remote-sounds.js").into()),
                 "/remote-hardware.js" => ("200 OK","text/javascript",include_str!("../frontend/remote-hardware.js").into()),
                 "/remote-clock.js" => ("200 OK","text/javascript",include_str!("../frontend/remote-clock.js").into()),
                 "/remote.js" => (
@@ -1412,7 +1422,7 @@ pub fn run() {
                 dt,
             );
             s.countdown = countdown;
-            if s.sounds {
+            if s.sounds && !s.remote_controller && !s.remote_audio {
                 if started {
                     play_sound("Start.wav");
                 } else if before != s.timer.phase
@@ -1426,6 +1436,7 @@ pub fn run() {
                             for sound in g.data["defaultSounds"].as_array().into_iter().flatten() {
                                 if sound["state"] == "DRIVER" {
                                     if let Some(time) = sound["timeLeft"].as_u64() {
+                                        let time=if time==20{10}else{time};
                                         if previous > time && left <= time {
                                             if let Some(name) = sound["fileName"].as_str() {
                                                 play_sound(name);

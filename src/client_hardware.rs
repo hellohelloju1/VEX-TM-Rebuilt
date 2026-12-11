@@ -13,7 +13,7 @@ impl FieldClock {
   let seconds=p["seconds"].as_f64().context("Missing timer duration")?;
   if !seconds.is_finite()||!(0.0..=86400.0).contains(&seconds){bail!("Invalid timer duration")}
   let key=format!("{}:{}:{}",phase,p["active"],p["sync_id"]);
-  let interval=if phase=="Autonomous"{5.0}else{20.0};
+  let interval=5.0;
   if key!=self.key||self.anchor.is_none_or(|a|now.duration_since(a).as_secs_f64()>=interval)||!["Autonomous","Driver","Countdown"].contains(&phase){self.key=key;self.seconds=seconds;self.anchor=Some(now);}
   self.phase=phase.into();self.seen=Some(now);Ok(())
  }
@@ -59,6 +59,7 @@ pub fn execute(command:&str,p:&Value)->Result<Value>{
    c.error.clear();
   },
   "disconnect"=>{c.driver=None;c.mode.clear();c.prepared=None;},
+  "sound"=>{let name=p["name"].as_str().unwrap_or("");if !["Start.wav","Pause.wav","Stop.wav","Abort.wav","Warning.wav"].contains(&name){bail!("Unknown match sound")};crate::platform::play_sound(name);},
   "status"=>{},
   _=>bail!("Unknown local hardware action")
  }

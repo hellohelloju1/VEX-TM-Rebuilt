@@ -7,7 +7,8 @@ if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()
 window.__TAURI__={core:{invoke:async(_,{action,payload})=>{
  if(action==='remote_hardware')return (await localHardware()).clientHardware(payload.command,payload).then(()=>window.__TAURI__.core.invoke('dispatch',{action:'snapshot'}));
  if(action==='hardware_diagnostics'){const h=await (await localHardware()).clientHardware('diagnostics');return window.__TAURI__.core.invoke('dispatch',{action:'snapshot'}).then(s=>({...s,hardware:{...s.hardware,usb:h}}));}
- if(action==='timer')payload={...payload,local_controller:!!window.__TM_CLIENT_INVOKE__,controller_owner:window.__TM_CLIENT_ID__};
+ if(action==='field_setting'&&Object.hasOwn(payload||{},'sounds')){(await localHardware()).setLocalSounds(payload.sounds);const rest={...payload};delete rest.sounds;if(Object.keys(rest).length)await window.__TAURI__.core.invoke('dispatch',{action,payload:rest});return window.__TAURI__.core.invoke('dispatch',{action:'snapshot'});}
+ if(action==='timer')payload={...payload,local_sounds:true,local_controller:!!window.__TM_CLIENT_INVOKE__,controller_owner:window.__TM_CLIENT_ID__};
  if(action==='display'){location.href='/?display='+encodeURIComponent(payload.id);return;}
  if(action==='field_control'){if(typeof sessionStorage!=='undefined'&&sessionStorage.getItem('tm-desktop-client')==='1'){location.href='/TM/?control=1&client=1';return;}location.href='/TM/?control=1';return;}
  const response=await fetch('/TM/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload:payload||{}}),credentials:'same-origin'});

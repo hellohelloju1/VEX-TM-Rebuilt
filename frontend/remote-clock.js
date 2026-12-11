@@ -1,7 +1,7 @@
 // Network snapshots carry transitions; a monotonic local clock renders between corrections.
 export class RemoteClock {
  constructor(now=()=>performance.now()){this.now=now;this.anchor=null;}
- receive(s,force=false){const t=s.timer,n=this.now(),key=`${s.active}:${t.phase}:${t.sync_id??''}`,interval=t.phase==='Autonomous'?5000:20000;
+ receive(s,force=false){const t=s.timer,n=this.now(),key=`${s.active}:${t.phase}:${t.sync_id??''}`,interval=5000;
   if(!['Countdown','Autonomous','Driver'].includes(t.phase)||force||!this.anchor||key!==this.anchor.key||n-this.anchor.at>=interval){this.anchor={key,at:n,phase:t.phase,seconds:t.precise_seconds??t.seconds};}
   return this.read(s);
  }
