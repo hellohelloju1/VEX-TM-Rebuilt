@@ -79,6 +79,8 @@ pub fn read(reader: &mut impl Read) -> Result<Request> {
 }
 pub fn allowed_action(action: &str) -> bool {
     [
+        "remote_hardware",
+        "hardware_diagnostics",
         "bootstrap",
         "snapshot",
         "send_to_fc",
@@ -105,4 +107,14 @@ pub fn valid_post(r: &Request) -> bool {
 
 pub fn authorized(password: Option<&str>, hash: &str) -> bool {
     !hash.is_empty() && password.is_some_and(|pw| crate::auth::verify(pw, hash))
+}
+
+/// Remote operators may use only the host's bundled controller driver.
+pub fn remote_hardware_payload(p: &serde_json::Value) -> Result<serde_json::Value> {
+    let command=p["command"].as_str().context("Choose a hardware command")?;
+    if !["discover","rescan","connect","disconnect"].contains(&command) { bail!("Unknown hardware command") }
+    if p.get("path").is_some() { bail!("Remote hardware uses the server's bundled driver") }
+    let index=if command=="connect" {p["index"].as_u64().context("Choose a nonnegative controller index")?} else {0};
+    if index>1024 {bail!("Controller index is out of range")}
+    Ok(serde_json::json!({"command":command,"index":index}))
 }

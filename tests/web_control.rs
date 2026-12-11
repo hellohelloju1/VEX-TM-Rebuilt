@@ -66,3 +66,13 @@ fn operator_auth_always_requires_a_nonempty_password() {
     assert!(authorized(Some("test-web-password"), &hash));
     assert!(!authorized(Some(""), ""));
 }
+#[test]
+fn remote_hardware_uses_bundled_driver_and_validates_commands() {
+    use tournament_manager_rs::web_control::remote_hardware_payload;
+    use serde_json::json;
+    assert!(allowed_action("remote_hardware"));assert!(allowed_action("hardware_diagnostics"));
+    assert!(!allowed_action("hardware"));assert!(!allowed_action("install_driver"));
+    for command in ["discover","rescan","disconnect"] {assert_eq!(remote_hardware_payload(&json!({"command":command})).unwrap()["command"],command);}
+    assert_eq!(remote_hardware_payload(&json!({"command":"connect","index":2})).unwrap()["index"],2);
+    for p in [json!({"command":"discover","path":"custom-driver.dll"}),json!({"command":"connect","index":-1}),json!({"command":"connect","index":1.5}),json!({"command":"connect","index":1025}),json!({"command":"enable"})] {assert!(remote_hardware_payload(&p).is_err());}
+}

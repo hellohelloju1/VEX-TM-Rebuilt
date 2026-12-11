@@ -17,3 +17,9 @@ The CP210x release notes identify version **6.6 (2012)** and list XP through Win
 The Windows PDF exporter uses WebView2 printing with the same bundled font, purple accents, outlined tables, organization colors, and number-only elimination brackets. Sounds use Windows audio APIs.
 
 For remote operation, start the event server on the host, then choose **Connect to a remote tournament** on the Windows welcome screen and enter the host address and tournament password. Rust TM connections support match control and displays. Official VEX TM connections support read-only pit and field displays through the native client; no original TM installation is needed on the client.
+
+## Double-click rebuild launchers
+
+On macOS, double-click `Rebuild Windows.command`. It syncs the current source to `hellohelloju1/VEX-TM-Rebuilt`, commits/pushes updates, dispatches the Windows workflow, waits for its checks, downloads the installer into `dist/windows/<run-id>`, and opens that folder. Requires Python 3, Git, and an authenticated GitHub CLI. It reuses the existing workspace CLI/authentication when available. Use `--check` to check tools/sign-in without publishing or building. The current source snapshot is uploaded when you run this launcher.
+
+On Windows, double-click `Rebuild Windows.cmd` to build locally using the prerequisites listed above. It installs the locked npm dependencies, runs the existing Windows packager and opens the installer folder.

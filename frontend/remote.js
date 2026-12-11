@@ -1,3 +1,4 @@
+if(typeof window!=='undefined')window.__TM_REMOTE__=true;
 import {startDisplay} from './displays.js';
 import {escapeHtml as h} from './planner.js';
 export function displayPicker(s){
@@ -17,7 +18,7 @@ export async function initRemote(){
   const request=fullscreen?enterFullscreen().catch(()=>{}):Promise.resolve();
   history.replaceState(null,'',`/?display=${id}`);
   await startDisplay(id,fetchState);await request;
-  const toolbar=document.createElement('nav');toolbar.className='remote-display-toolbar';toolbar.innerHTML='<a href="/">Displays</a><a href="/TM/?control=1&client=1">Match controller</a><button id="remote-fullscreen">Fullscreen</button>';
+  const toolbar=document.createElement('nav');toolbar.className='remote-display-toolbar';toolbar.innerHTML='<a href="/TM/?tab=Displays">Displays</a><a href="/TM/?control=1&client=1">Match controller</a><button id="remote-fullscreen">Fullscreen</button>';
   document.body.append(toolbar);toolbar.querySelector('button').addEventListener('click',()=>enterFullscreen().catch(()=>{}));
  }
  const requested=new URLSearchParams(location.search).get('display');

@@ -33,6 +33,7 @@ struct Session {
     selected_field: String,
     auto_results: bool,
     timer: Timer,
+    timer_sync_id:u64,
     countdown: Option<Duration>,
     sounds: bool,
     last: Instant,
@@ -62,6 +63,7 @@ impl Default for Session {
             audience: "None".into(),
             selected_field: String::new(),
             auto_results: false,
+            timer_sync_id:0,
             timer: Timer::new(15, 105),
             countdown: None,
             sounds: true,
@@ -98,7 +100,7 @@ fn snapshot(s: &Session) -> Value {
     let scheduled_start_ms = s.event.matches.iter().find(|m|Some(m.id)==s.active)
         .and_then(|m|tournament_manager_rs::display_time::scheduled_start_ms(&m.planned,&s.event.date));
     let server_time_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-    json!({"event":public_event(&s.event),"scheduled_start_ms":scheduled_start_ms,"server_time_ms":server_time_ms,"revision":s.revision,"dirty":s.dirty,"path":s.path.as_ref().and_then(|p|p.file_name()).map(|p|p.to_string_lossy()),"rankings":s.ranks,"recent_quals":display_settings::recent_qual_results(&s.event),"active":s.active,"scores":s.active_score,"field_control":{"saved":s.saved,"saved_score":s.saved_score,"audience":s.audience,"field":s.selected_field,"auto_results":s.auto_results,"sounds":s.sounds,"show_score_preview":s.event.config.show_score_preview},"timer":{"phase":if s.countdown.is_some(){"Countdown".to_string()}else{format!("{:?}",s.timer.phase)},"seconds":s.countdown.unwrap_or(s.timer.remaining).as_secs_f64().ceil() as u64},"hardware":{"driver":hardware::default_driver().to_string_lossy(),"connected":s.hardware.as_ref().is_some_and(|h|h.connected),"count":s.hardware.as_ref().map(|h|h.count).unwrap_or(0),"status":s.hw_status,"usb":s.usb},"error":s.error,"server":s.server,"platform":std::env::consts::OS,"password_set":!s.event.config.password_hash.is_empty(),"protected":s.event.config.protect_options&&!s.unlocked})
+    json!({"event":public_event(&s.event),"scheduled_start_ms":scheduled_start_ms,"server_time_ms":server_time_ms,"revision":s.revision,"dirty":s.dirty,"path":s.path.as_ref().and_then(|p|p.file_name()).map(|p|p.to_string_lossy()),"rankings":s.ranks,"recent_quals":display_settings::recent_qual_results(&s.event),"active":s.active,"scores":s.active_score,"field_control":{"saved":s.saved,"saved_score":s.saved_score,"audience":s.audience,"field":s.selected_field,"auto_results":s.auto_results,"sounds":s.sounds,"show_score_preview":s.event.config.show_score_preview},"timer":{"sync_id":s.timer_sync_id,"precise_seconds":s.countdown.unwrap_or(s.timer.remaining).as_secs_f64(),"phase":if s.countdown.is_some(){"Countdown".to_string()}else{format!("{:?}",s.timer.phase)},"seconds":s.countdown.unwrap_or(s.timer.remaining).as_secs_f64().ceil() as u64},"hardware":{"driver":hardware::default_driver().to_string_lossy(),"connected":s.hardware.as_ref().is_some_and(|h|h.connected),"count":s.hardware.as_ref().map(|h|h.count).unwrap_or(0),"status":s.hw_status,"usb":s.usb},"error":s.error,"server":s.server,"platform":std::env::consts::OS,"password_set":!s.event.config.password_hash.is_empty(),"protected":s.event.config.protect_options&&!s.unlocked})
 }
 fn refresh_scores(s: &mut Session) {
     s.ranks=game(&s.event).and_then(|g|rankings(&s.event,&g)).map(|rs|rs.into_iter().map(|r| json!({"team":r.team,"played":r.played,"wp":r.wp,"ap":r.ap,"sp":r.sp,"wins":r.wins,"losses":r.losses,"ties":r.ties,"average_score":r.average_score})).collect()).unwrap_or_default();
@@ -809,6 +811,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
             changed(&mut s);
         }
         "timer" => {
+            s.timer_sync_id=s.timer_sync_id.wrapping_add(1);
             let before = s.timer.phase.clone();
             let was_counting = s.countdown.is_some();
             let cmd = text(&p, "command");
@@ -1210,7 +1213,10 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     if !tournament_manager_rs::web_control::allowed_action(action) {
                         bail!("This action is unavailable in browser match control")
                     };
-                    execute(action, data["payload"].clone(), &shared, &app)
+                    if action=="remote_hardware" {
+                        let payload=tournament_manager_rs::web_control::remote_hardware_payload(&data["payload"])?;
+                        execute("hardware",payload,&shared,&app)
+                    } else { execute(action, data["payload"].clone(), &shared, &app) }
                 })();
                 let (status, body) = match result {
                     Ok(v) => ("200 OK", v.to_string()),
@@ -1243,6 +1249,7 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                 "connections.js" => ("text/javascript", include_bytes!("../frontend/connections.js")),
                 "official.js" => ("text/javascript", include_bytes!("../frontend/official.js")),
                 "iq-timing.js" => ("text/javascript", include_bytes!("../frontend/iq-timing.js")),
+                "remote-clock.js" => ("text/javascript", include_bytes!("../frontend/remote-clock.js")),
                 "control.js" => ("text/javascript", include_bytes!("../frontend/control.js")),
                 "displays.js" => ("text/javascript", include_bytes!("../frontend/displays.js")),
                 "planner.js" => ("text/javascript", include_bytes!("../frontend/planner.js")),
@@ -1310,6 +1317,7 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     "text/css",
                     include_str!("../frontend/style.css").into(),
                 ),
+                "/remote-clock.js" => ("200 OK","text/javascript",include_str!("../frontend/remote-clock.js").into()),
                 "/remote.js" => (
                     "200 OK",
                     "text/javascript",
