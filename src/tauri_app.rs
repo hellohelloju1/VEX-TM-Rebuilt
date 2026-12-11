@@ -733,9 +733,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
             if m.state == MatchState::Submitted {
                 bail!("This match has already been submitted")
             };
-            if !s.selected_field.is_empty() {
-                m.field = s.selected_field.clone();
-            }
+            m.field=tournament_manager_rs::field_routing::match_field(&m.field,p["field"].as_str(),&s.event.config.fields())?;
             let field = (s
                 .event
                 .config
@@ -757,9 +755,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
             s.bonus = None;
             s.dirty = true;
             s.revision += 1;
-            if s.selected_field.is_empty() {
-                s.selected_field = m.field.clone();
-            }
+            s.selected_field = m.field.clone();
             s.audience = "Up Next".into();
             refresh_scores(&mut s);
             reset(&mut s);
