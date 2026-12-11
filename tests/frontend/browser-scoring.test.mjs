@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import {localScore} from '../../frontend/browser-scoring.js';
+test('browser scoring calculates without a network service',()=>{for(const game of ['VRC_2026_Override','VIQC_2026_LevelUp','VRC_2025_PushBack','VIQC_2025_MixAndMatch']){const m={round:2,values:{},alliances:[{values:{},teams:[{}]},{values:{},teams:[{}]}]};const result=localScore(game,m);assert.equal(result.score.alliances.length,2);assert.ok(Array.isArray(result.errors));}});
+test('remote CSS does not hide the Displays and Hardware tabs',()=>{const css=fs.readFileSync(new URL('../../frontend/tm.css',import.meta.url),'utf8');assert.ok(!css.includes('.app-nav button:not('));});
+test('local scoring agrees with authoritative Rust outputs across all bundled games',()=>{const cases=JSON.parse(fs.readFileSync(new URL('../fixtures/browser-scoring-parity.json',import.meta.url),'utf8'));assert.equal(cases.length,192);for(const c of cases)assert.deepEqual(localScore(c.game,c.match),c.expected,c.game);});

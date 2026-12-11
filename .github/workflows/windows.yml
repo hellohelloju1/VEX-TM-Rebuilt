@@ -56,7 +56,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Core and report tests
         run: |
-          cargo test --locked --no-default-features --test core --test csv_import --test reports --test display_settings --test web_control --test web_sessions --test games2026 --test simple_display --test official_display --test planner --test setup
+          cargo test --locked --no-default-features --test core --test csv_import --test reports --test display_settings --test web_control --test web_sessions --test games2026 --test simple_display --test official_display --test planner --test setup --test client_hardware --test field_routing --test browser_scoring
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows installer
         id: package

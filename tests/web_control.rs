@@ -66,3 +66,7 @@ fn operator_auth_always_requires_a_nonempty_password() {
     assert!(authorized(Some("test-web-password"), &hash));
     assert!(!authorized(Some(""), ""));
 }
+#[test]
+fn remote_web_api_never_controls_a_host_usb_device() {
+    for command in ["client_hardware","remote_hardware","hardware","hardware_diagnostics","install_driver"] {assert!(!allowed_action(command));}
+}

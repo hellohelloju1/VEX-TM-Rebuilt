@@ -33,6 +33,10 @@ struct Session {
     selected_field: String,
     auto_results: bool,
     timer: Timer,
+    timer_sync_id:u64,
+    remote_controller:bool,
+    controller_owner:Option<String>,
+    controller_fields:tournament_manager_rs::field_routing::ControllerFields,
     countdown: Option<Duration>,
     sounds: bool,
     last: Instant,
@@ -62,6 +66,10 @@ impl Default for Session {
             audience: "None".into(),
             selected_field: String::new(),
             auto_results: false,
+            timer_sync_id:0,
+            remote_controller:false,
+            controller_owner:None,
+            controller_fields:Default::default(),
             timer: Timer::new(15, 105),
             countdown: None,
             sounds: true,
@@ -98,7 +106,7 @@ fn snapshot(s: &Session) -> Value {
     let scheduled_start_ms = s.event.matches.iter().find(|m|Some(m.id)==s.active)
         .and_then(|m|tournament_manager_rs::display_time::scheduled_start_ms(&m.planned,&s.event.date));
     let server_time_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-    json!({"event":public_event(&s.event),"scheduled_start_ms":scheduled_start_ms,"server_time_ms":server_time_ms,"revision":s.revision,"dirty":s.dirty,"path":s.path.as_ref().and_then(|p|p.file_name()).map(|p|p.to_string_lossy()),"rankings":s.ranks,"recent_quals":display_settings::recent_qual_results(&s.event),"active":s.active,"scores":s.active_score,"field_control":{"saved":s.saved,"saved_score":s.saved_score,"audience":s.audience,"field":s.selected_field,"auto_results":s.auto_results,"sounds":s.sounds,"show_score_preview":s.event.config.show_score_preview},"timer":{"phase":if s.countdown.is_some(){"Countdown".to_string()}else{format!("{:?}",s.timer.phase)},"seconds":s.countdown.unwrap_or(s.timer.remaining).as_secs_f64().ceil() as u64},"hardware":{"driver":hardware::default_driver().to_string_lossy(),"connected":s.hardware.as_ref().is_some_and(|h|h.connected),"count":s.hardware.as_ref().map(|h|h.count).unwrap_or(0),"status":s.hw_status,"usb":s.usb},"error":s.error,"server":s.server,"platform":std::env::consts::OS,"password_set":!s.event.config.password_hash.is_empty(),"protected":s.event.config.protect_options&&!s.unlocked})
+    json!({"event":public_event(&s.event),"scheduled_start_ms":scheduled_start_ms,"server_time_ms":server_time_ms,"revision":s.revision,"dirty":s.dirty,"path":s.path.as_ref().and_then(|p|p.file_name()).map(|p|p.to_string_lossy()),"rankings":s.ranks,"recent_quals":display_settings::recent_qual_results(&s.event),"active":s.active,"scores":s.active_score,"field_control":{"controller_owner":s.controller_owner,"saved":s.saved,"saved_score":s.saved_score,"audience":s.audience,"field":s.selected_field,"auto_results":s.auto_results,"sounds":s.sounds,"show_score_preview":s.event.config.show_score_preview},"timer":{"sync_id":s.timer_sync_id,"precise_seconds":s.countdown.unwrap_or(s.timer.remaining).as_secs_f64(),"phase":if s.countdown.is_some(){"Countdown".to_string()}else{format!("{:?}",s.timer.phase)},"seconds":s.countdown.unwrap_or(s.timer.remaining).as_secs_f64().ceil() as u64},"hardware":{"driver":hardware::default_driver().to_string_lossy(),"connected":s.hardware.as_ref().is_some_and(|h|h.connected),"count":s.hardware.as_ref().map(|h|h.count).unwrap_or(0),"status":s.hw_status,"usb":s.usb},"error":s.error,"server":s.server,"platform":std::env::consts::OS,"password_set":!s.event.config.password_hash.is_empty(),"protected":s.event.config.protect_options&&!s.unlocked})
 }
 fn refresh_scores(s: &mut Session) {
     s.ranks=game(&s.event).and_then(|g|rankings(&s.event,&g)).map(|rs|rs.into_iter().map(|r| json!({"team":r.team,"played":r.played,"wp":r.wp,"ap":r.ap,"sp":r.sp,"wins":r.wins,"losses":r.losses,"ties":r.ties,"average_score":r.average_score})).collect()).unwrap_or_default();
@@ -424,7 +432,11 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
             if !matches!(url.scheme(),"http"|"https") || url.host_str().is_none() || !url.username().is_empty() || url.password().is_some(){bail!("Use an HTTP or HTTPS server address without a password in the URL")}
             if url.port().is_none() && url.scheme()=="http"{url.set_port(Some(8790)).map_err(|_|anyhow::anyhow!("Invalid server port"))?;}
             url.set_path(if p["displays"]==true{"/"}else{"/TM/"});url.set_query(Some(if p["control"]==true{"control=1&client=1"}else{"client=1"}));url.set_fragment(None);
-            // External windows receive no local Tauri capability or dispatch access.
+            tournament_manager_rs::client_hardware::disconnect();
+            let origin=url.origin().ascii_serialization();
+            app.add_capability(tauri::ipc::CapabilityBuilder::new(format!("remote-client-{}",rand::random::<u64>())).window("remote-tournament").local(false).remote(format!("{origin}/*")).permission("allow-dispatch"))?;
+            *remote_origin().lock().unwrap()=Some(origin);
+            // Only client_hardware is allowed through dispatch for this selected remote origin.
             if let Some(w)=app.get_webview_window("remote-tournament"){w.navigate(url)?;w.set_focus()?;}else{
                 tauri::WebviewWindowBuilder::new(app,"remote-tournament",tauri::WebviewUrl::External(url))
                     .title("Remote Tournament").inner_size(1100.,780.).min_inner_size(390.,580.).build()?;
@@ -532,6 +544,11 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
     }
     let mut s = shared.0.lock().unwrap();
     match action {
+        "register_client_controller"=>{
+            let id=p["client_id"].as_str().context("Missing controller identity")?;
+            let field=p["field"].as_str().unwrap_or("");let connected=p["connected"].as_bool().unwrap_or(false);let fields=s.event.config.fields();
+            s.controller_fields.register(id,field,connected,&fields,Instant::now())?;return Ok(json!({"ok":true}));
+        }
         "bootstrap" => {
             return Ok(
                 json!({"state":snapshot(&s),"default_event":public_event(&Event::default()),"games":Game::all().into_iter().map(|g|json!({"id":g.id(),"title":g.title(),"season":g.data["season"],"cooperative":g.cooperative(),"team_size":g.team_size(),"controls":g.controls(false),"skills_controls":g.controls(true)})).collect::<Vec<_>>(),"steps":setup::STEPS,"presets":setup::PRESETS,"awards":setup::AWARDS}),
@@ -809,6 +826,7 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
             changed(&mut s);
         }
         "timer" => {
+            s.timer_sync_id=s.timer_sync_id.wrapping_add(1);
             let before = s.timer.phase.clone();
             let was_counting = s.countdown.is_some();
             let cmd = text(&p, "command");
@@ -828,6 +846,10 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
                     if s.timer.phase != Phase::Idle || s.countdown.is_some() {
                         bail!("Reset the timer before starting another match")
                     };
+                    let match_field=s.event.matches.iter().find(|m|Some(m.id)==s.active).map(|m|m.field.clone()).unwrap_or_default();
+                    s.controller_owner=s.controller_fields.owner(&match_field,Instant::now());
+                    if s.controller_owner.is_none()&&s.controller_fields.is_remote(&match_field){bail!("The controller assigned to this field is disconnected; reconnect it before starting")};
+                    s.remote_controller=s.controller_owner.is_some()||p["local_controller"].as_bool().unwrap_or(false);
                     s.countdown = Some(Duration::from_secs(3));
                     s.audience = "In-Match".into();
                 }
@@ -1001,6 +1023,10 @@ fn execute(action: &str, mut p: Value, shared: &Shared, app: &tauri::AppHandle) 
     Ok(snapshot(&s))
 }
 fn sync_hardware(s: &mut Session) -> Result<()> {
+    if s.remote_controller {
+        if s.hw_mode!="remote" {if let Some(h)=s.hardware.as_mut().filter(|h|h.connected){h.control("disable",0)?;}s.hw_mode="remote".into();}
+        return Ok(());
+    }
     if !s.hardware.as_ref().is_some_and(|h| h.connected) {
         return Ok(());
     }
@@ -1023,6 +1049,7 @@ fn sync_hardware(s: &mut Session) -> Result<()> {
     s.hw_status = h.status()?;
     Ok(())
 }
+fn remote_origin()-> &'static Mutex<Option<String>> {static ORIGIN:std::sync::OnceLock<Mutex<Option<String>>>=std::sync::OnceLock::new();ORIGIN.get_or_init(||Mutex::new(None))}
 #[tauri::command]
 async fn dispatch(
     window: WebviewWindow,
@@ -1031,6 +1058,16 @@ async fn dispatch(
     action: String,
     payload: Option<Value>,
 ) -> std::result::Result<Value, String> {
+    if action=="client_hardware" {
+        let expected=remote_origin().lock().unwrap().clone();
+        if window.label()!="remote-tournament"||expected.is_none()||window.url().ok().map(|u|u.origin().ascii_serialization())!=expected {return Err("Local client hardware is restricted to the selected tournament server".into());}
+        let p=payload.unwrap_or(Value::Null);
+        return tauri::async_runtime::spawn_blocking(move||{
+            if p["command"]=="diagnostics" {return Ok(hardware::usb_diagnostics());}
+            tournament_manager_rs::client_hardware::execute(p["command"].as_str().unwrap_or(""),&p).map_err(|e|format!("{e:#}"))
+        }).await.map_err(|e|e.to_string())?;
+    }
+    if window.label()=="remote-tournament" {return Err("Remote pages may access only their local controller bridge".into());}
     let field_allowed = window.label() == "field-control"
         && [
             "snapshot",
@@ -1212,6 +1249,18 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     };
                     execute(action, data["payload"].clone(), &shared, &app)
                 })();
+                // Operator pages do not render sponsor image bytes. Keep them on /state for displays.
+                let result=result.map(|mut value| {
+                    for state in [&mut value] {
+                        if let Some(sponsors)=state.pointer_mut("/event/config/sponsors").and_then(Value::as_array_mut) {
+                            for sponsor in sponsors {sponsor["image"]=json!([]);}
+                        }
+                        if let Some(sponsors)=state.pointer_mut("/state/event/config/sponsors").and_then(Value::as_array_mut) {
+                            for sponsor in sponsors {sponsor["image"]=json!([]);}
+                        }
+                    }
+                    value
+                });
                 let (status, body) = match result {
                     Ok(v) => ("200 OK", v.to_string()),
                     Err(e) => (
@@ -1239,10 +1288,13 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     include_bytes!("../frontend/tm-bridge.js"),
                 ),
                 "tm.css" => ("text/css", include_bytes!("../frontend/tm.css")),
+                "browser-scoring.js" => ("text/javascript", include_bytes!("../frontend/browser-scoring.js")),
                 "app.js" => ("text/javascript", include_bytes!("../frontend/app.js")),
                 "connections.js" => ("text/javascript", include_bytes!("../frontend/connections.js")),
                 "official.js" => ("text/javascript", include_bytes!("../frontend/official.js")),
                 "iq-timing.js" => ("text/javascript", include_bytes!("../frontend/iq-timing.js")),
+                "remote-hardware.js" => ("text/javascript", include_bytes!("../frontend/remote-hardware.js")),
+                "remote-clock.js" => ("text/javascript", include_bytes!("../frontend/remote-clock.js")),
                 "control.js" => ("text/javascript", include_bytes!("../frontend/control.js")),
                 "displays.js" => ("text/javascript", include_bytes!("../frontend/displays.js")),
                 "planner.js" => ("text/javascript", include_bytes!("../frontend/planner.js")),
@@ -1310,6 +1362,8 @@ fn serve(listener: TcpListener, shared: Shared, app: tauri::AppHandle) {
                     "text/css",
                     include_str!("../frontend/style.css").into(),
                 ),
+                "/remote-hardware.js" => ("200 OK","text/javascript",include_str!("../frontend/remote-hardware.js").into()),
+                "/remote-clock.js" => ("200 OK","text/javascript",include_str!("../frontend/remote-clock.js").into()),
                 "/remote.js" => (
                     "200 OK",
                     "text/javascript",
@@ -1400,6 +1454,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![dispatch])
         .on_window_event(|w, e| {
             if matches!(e,tauri::WindowEvent::Destroyed){
+                if w.label()=="remote-tournament"||w.label()=="main"{tournament_manager_rs::client_hardware::disconnect();*remote_origin().lock().unwrap()=None;}
                 if let Some(id)=w.label().strip_prefix("official-").and_then(|s|s.parse::<u64>().ok()){
                     if let Some(main)=w.app_handle().get_webview_window("main") {
                         let _=main.show();

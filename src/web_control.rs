@@ -79,6 +79,7 @@ pub fn read(reader: &mut impl Read) -> Result<Request> {
 }
 pub fn allowed_action(action: &str) -> bool {
     [
+        "register_client_controller",
         "bootstrap",
         "snapshot",
         "send_to_fc",
@@ -106,3 +107,4 @@ pub fn valid_post(r: &Request) -> bool {
 pub fn authorized(password: Option<&str>, hash: &str) -> bool {
     !hash.is_empty() && password.is_some_and(|pw| crate::auth::verify(pw, hash))
 }
+
