@@ -11,6 +11,6 @@ async function registerController(hardware){
 export async function syncClientHardware(s){if(!s?.event||!s.timer)return s;
  if(!localInvoke())return {...s,hardware:{connected:false,count:0,status:null,local_client:true,available:false,error:'Use the desktop app on this computer to connect a local controller.'}};
  const m=s.event.matches.find(m=>m.id===s.active),fields=s.event.config.field_sets.flatMap(f=>f.fields);
- try{const hardware=await clientHardware('sync',{active:s.active,phase:s.timer.phase,seconds:s.timer.precise_seconds??s.timer.seconds,sync_id:s.timer.sync_id,owner:s.field_control?.controller_owner,round:m?.round,number:m?.number,field_name:m?.field,field:Math.max(1,fields.indexOf(m?.field)+1)});window.__TM_CLIENT_ID__=hardware.client_id;await registerController(hardware);return {...s,hardware};}
- catch(e){return {...s,hardware:{connected:false,count:0,status:null,local_client:true,error:String(e)}};}
+ let hardware;try{hardware=await clientHardware('sync',{active:s.active,phase:s.timer.phase,seconds:s.timer.precise_seconds??s.timer.seconds,sync_id:s.timer.sync_id,owner:s.field_control?.controller_owner,round:m?.round,number:m?.number,field_name:m?.field,field:Math.max(1,fields.indexOf(m?.field)+1)});window.__TM_CLIENT_ID__=hardware.client_id;await registerController(hardware);return {...s,hardware};}
+ catch(e){return {...s,hardware:{...(hardware||{connected:false,count:0,status:null,local_client:true}),error:String(e)}};}
 }

@@ -5,7 +5,7 @@ const localHardware=()=>localHardwareModule??=import('./remote-hardware.js');
 if(typeof sessionStorage!=='undefined'&&typeof location!=='undefined'&&new URLSearchParams(location.search).get('client')==='1')sessionStorage.setItem('tm-desktop-client','1');
 if(typeof document!=='undefined')document.addEventListener('DOMContentLoaded',()=>{if(new URLSearchParams(location.search).has('control')&&window.matchMedia?.('(max-width: 760px)').matches)return;const link=document.createElement('button');link.textContent='Sign out';link.className='tm-signout';link.onclick=async()=>{await fetch('/TM/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',credentials:'same-origin'});location.reload();};document.body.append(link);});
 window.__TAURI__={core:{invoke:async(_,{action,payload})=>{
- if(action==='remote_hardware')return (await localHardware()).clientHardware(payload.command,payload).then(hardware=>window.__TAURI__.core.invoke('dispatch',{action:'snapshot'}).then(s=>({...s,hardware})));
+ if(action==='remote_hardware')return (await localHardware()).clientHardware(payload.command,payload).then(()=>window.__TAURI__.core.invoke('dispatch',{action:'snapshot'}));
  if(action==='hardware_diagnostics'){const h=await (await localHardware()).clientHardware('diagnostics');return window.__TAURI__.core.invoke('dispatch',{action:'snapshot'}).then(s=>({...s,hardware:{...s.hardware,usb:h}}));}
  if(action==='timer')payload={...payload,local_controller:!!window.__TM_CLIENT_INVOKE__,controller_owner:window.__TM_CLIENT_ID__};
  if(action==='display'){location.href='/?display='+encodeURIComponent(payload.id);return;}
